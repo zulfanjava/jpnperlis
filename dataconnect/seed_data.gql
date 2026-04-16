@@ -1,0 +1,91 @@
+mutation CreateDemoData @transaction @auth(level: USER, insecureReason: "This is seed data intended to be run by any logged in user.") {
+  user_insertMany(data: [
+    {
+      id: "550e8400-e29b-41d4-a716-446655440000",
+      username: "demouser1",
+      email: "demo1@example.com",
+      createdAt: "2023-01-01T00:00:00Z"
+    },
+    {
+      id: "550e8400-e29b-41d4-a716-446655440001",
+      username: "demouser2",
+      email: "demo2@example.com",
+      createdAt: "2023-01-02T00:00:00Z"
+    }
+  ])
+  dataType_insertMany(data: [
+    {
+      id: "a1b2c3d4-e5f6-7890-1234-567890abcdef",
+      name: "Product Info",
+      description: "Data fields for product listings",
+      createdAt: "2023-01-01T00:00:00Z"
+    },
+    {
+      id: "b1c2d3e4-f5a6-0123-4567-890abcdef123",
+      name: "Customer Feedback",
+      description: "Data fields for customer reviews and ratings",
+      createdAt: "2023-01-02T00:00:00Z"
+    }
+  ])
+  field_insertMany(data: [
+    {
+      id: "12345678-abcd-ef01-2345-6789abcdef01",
+      dataTypeId: "a1b2c3d4-e5f6-7890-1234-567890abcdef",
+      name: "productName",
+      type: "String",
+      isRequired: true,
+      defaultValue: null
+    },
+    {
+      id: "23456789-bcde-f012-3456-789abcdef012",
+      dataTypeId: "a1b2c3d4-e5f6-7890-1234-567890abcdef",
+      name: "price",
+      type: "Float",
+      isRequired: true,
+      defaultValue: "0.0"
+    },
+    {
+      id: "34567890-cdef-0123-4567-89abcdef0123",
+      dataTypeId: "b1c2d3e4-f5a6-0123-4567-890abcdef123",
+      name: "rating",
+      type: "Int",
+      isRequired: true,
+      defaultValue: "5"
+    }
+  ])
+  entry_insertMany(data: [
+    {
+      id: "98765432-fedc-ba98-7654-3210fedcba98",
+      userId: "550e8400-e29b-41d4-a716-446655440000",
+      dataTypeId: "a1b2c3d4-e5f6-7890-1234-567890abcdef",
+      createdAt: "2023-01-03T10:00:00Z",
+      updatedAt: "2023-01-03T10:00:00Z",
+      notes: "Initial product entry for item A"
+    },
+    {
+      id: "87654321-edcb-a987-6543-210fedcba987",
+      userId: "550e8400-e29b-41d4-a716-446655440001",
+      dataTypeId: "b1c2d3e4-f5a6-0123-4567-890abcdef123",
+      createdAt: "2023-01-04T11:30:00Z",
+      updatedAt: "2023-01-04T11:30:00Z",
+      notes: "Customer feedback for product X"
+    }
+  ])
+  fieldValue_insertMany(data: [
+    {
+      entryId: "98765432-fedc-ba98-7654-3210fedcba98",
+      fieldId: "12345678-abcd-ef01-2345-6789abcdef01",
+      value: "Awesome Widget Pro"
+    },
+    {
+      entryId: "98765432-fedc-ba98-7654-3210fedcba98",
+      fieldId: "23456789-bcde-f012-3456-789abcdef012",
+      value: "29.99"
+    },
+    {
+      entryId: "87654321-edcb-a987-6543-210fedcba987",
+      fieldId: "34567890-cdef-0123-4567-89abcdef0123",
+      value: "4"
+    }
+  ])
+}

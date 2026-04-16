@@ -1,0 +1,33 @@
+type User @table {
+  username: String!
+  email: String
+  createdAt: Timestamp!
+}
+
+type DataType @table {
+  name: String!
+  description: String
+  createdAt: Timestamp!
+}
+
+type Field @table {
+  dataType: DataType
+  name: String!
+  type: String!
+  isRequired: Boolean!
+  defaultValue: String
+}
+
+type Entry @table {
+  user: User
+  dataType: DataType
+  createdAt: Timestamp!
+  updatedAt: Timestamp!
+  notes: String
+}
+
+type FieldValue @table {
+  entry: Entry
+  field: Field
+  value: String!
+}

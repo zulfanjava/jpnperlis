@@ -1,0 +1,32 @@
+mutation CreateDataType($name: String!, $description: String) @auth(level: USER, insecureReason: "This operation is safe to expose to all logged in users.") {
+  dataType_insert(data: {name: $name, description: $description, createdAt_expr: "request.time"}) {
+    id
+  }
+}
+
+query ListAllDataTypes @auth(level: PUBLIC, insecureReason: "This operation is safe to expose to the public") {
+  dataTypes {
+    id
+    name
+    description
+    createdAt
+  }
+}
+
+query GetMyEntries @auth(level: USER, insecureReason: "This operation is safe to expose to all logged in users.") {
+  entries(where: {userId: {eq_expr: "auth.uid"}}) {
+    id
+    createdAt
+    updatedAt
+    notes
+    dataType {
+      name
+    }
+  }
+}
+
+mutation UpdateEntryNotes($id: UUID!, $notes: String) @auth(level: USER, insecureReason: "This operation is safe to expose to all logged in users.") {
+  entry_update(key: {id: $id}, data: {notes: $notes, updatedAt_expr: "request.time"}) {
+    id
+  }
+}

@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+  <title>JPN Perlis - Admin Panel (CRUD)</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, query, orderBy, deleteDoc, doc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    
+    window.firebaseModules = { initializeApp, getFirestore, collection, query, orderBy, deleteDoc, doc, onSnapshot, updateDoc };
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', 'Segoe UI', sans-serif; }
+    body { background: #f0f7f4; padding: 20px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    .header {
+      background: white; border-radius: 60px; padding: 20px 30px; margin-bottom: 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      box-shadow: 0 8px 20px rgba(0,32,32,0.08); border: 1px solid #cfe9e2;
+    }
+    .logo-area { display: flex; align-items: center; gap: 15px; }
+    .jpn-logo {
+      width: 55px; height: 55px; background: #eef3f0; border-radius: 30px;
+      background-image: url('images/logojpn.png'); background-size: contain;
+      background-repeat: no-repeat; background-position: center; background-color: #f8fbf9;
+    }
+    h1 { color: #1a5a4c; font-size: 1.5rem; }
+    .logout-btn {
+      background: #c95a4a; color: white; border: none; padding: 10px 24px;
+      border-radius: 40px; font-weight: bold; cursor: pointer;
+    }
+    .login-card {
+      background: white; border-radius: 48px; padding: 40px; max-width: 400px;
+      margin: 100px auto; text-align: center; box-shadow: 0 12px 28px rgba(0,0,0,0.1);
+      border: 1px solid #cfe9e2;
+    }
+    .login-card input {
+      width: 100%; padding: 14px; margin: 12px 0; border-radius: 40px;
+      border: 1.5px solid #dcf0ea; font-size: 1rem;
+    }
+    .login-btn {
+      background: #1a5a4c; color: white; border: none; padding: 12px 24px;
+      border-radius: 40px; font-weight: bold; cursor: pointer; width: 100%;
+    }
+    .login-btn:hover { background: #0f3e34; }
+    .admin-content { display: none; }
+    .stats-bar {
+      background: white; border-radius: 40px; padding: 16px 24px; margin-bottom: 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      border: 1px solid #cfe9e2;
+    }
+    .export-btn {
+      background: #1a5a4c; border: none; padding: 10px 24px; border-radius: 40px;
+      color: white; font-weight: bold; cursor: pointer;
+    }
+    .export-btn:hover { background: #0f3e34; }
+    .refresh-btn {
+      background: #ffb347; border: none; padding: 10px 24px; border-radius: 40px;
+      color: #1a5a4c; font-weight: bold; cursor: pointer; margin-left: 12px;
+    }
+    .refresh-btn:hover { background: #e69a2e; color: white; }
+    table {
+      width: 100%; background: white; border-radius: 32px; overflow: hidden;
+      border-collapse: collapse; box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+    th, td { padding: 14px 12px; text-align: left; border-bottom: 1px solid #e0f0ea; }
+    th { background: #e1f3ef; color: #1a5a4c; font-weight: 700; }
+    .edit-btn, .delete-btn {
+      border: none; padding: 6px 16px; border-radius: 30px; cursor: pointer;
+      font-size: 12px; font-weight: 600; margin: 2px;
+    }
+    .edit-btn { background: #ffb347; color: #1a5a4c; }
+    .edit-btn:hover { background: #e69a2e; color: white; }
+    .delete-btn { background: #c95a4a; color: white; }
+    .delete-btn:hover { background: #b24536; }
+    .edit-form {
+      background: white; border-radius: 40px; padding: 24px; margin-bottom: 24px;
+      border: 2px solid #ffb347; display: none;
+    }
+    .edit-form h3 { color: #ffb347; margin-bottom: 16px; }
+    .edit-form input, .edit-form select, .edit-form textarea {
+      width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 28px;
+      border: 1.5px solid #dcf0ea;
+    }
+    .save-edit-btn { background: #ffb347; color: #1a5a4c; border: none; padding: 12px 24px; border-radius: 40px; cursor: pointer; margin-right: 12px; font-weight: bold; }
+    .save-edit-btn:hover { background: #e69a2e; color: white; }
+    .cancel-edit-btn { background: #95b7ae; color: white; border: none; padding: 12px 24px; border-radius: 40px; cursor: pointer; }
+    .cancel-edit-btn:hover { background: #7a9e92; }
+    .image-preview { max-width: 60px; max-height: 50px; border-radius: 8px; object-fit: cover; cursor: pointer; }
+    .status-badge {
+      display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 11px;
+    }
+    .status-connected { background: #1a5a4c; color: white; }
+    .status-error { background: #c95a4a; color: white; }
+    footer { text-align: center; margin-top: 30px; color: #5f8a7e; font-size: 12px; }
+    .loading-spinner {
+      display: inline-block; width: 18px; height: 18px; border: 2px solid white;
+      border-top: 2px solid transparent; border-radius: 50%; animation: spin 0.8s linear infinite;
+      margin-right: 8px; vertical-align: middle;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    @media (max-width: 768px) { th, td { font-size: 12px; padding: 8px; } .header { flex-direction: column; gap: 15px; } }
+  </style>
+</head>
+<body>
+
+<div id="loginSection" class="login-card">
+  <div class="logo-area" style="justify-content: center; margin-bottom: 20px;">
+    <div class="jpn-logo"></div>
+  </div>
+  <h2 style="color: #1a5a4c; margin-bottom: 20px;">🔐 Admin Login</h2>
+  <input type="text" id="adminUsername" placeholder="Username" autocomplete="off">
+  <input type="password" id="adminPassword" placeholder="Password">
+  <button id="loginBtn" class="login-btn">Login</button>
+  <div id="loginError" style="color: #c95a4a; margin-top: 12px; font-size: 12px;"></div>
+  <p style="margin-top: 20px; font-size: 12px; color: #666;">Demo: username <strong>admin</strong> password <strong>admin</strong></p>
+</div>
+
+<div id="adminContent" class="admin-content">
+  <div class="container">
+    <div class="header">
+      <div class="logo-area">
+        <div class="jpn-logo"></div>
+        <h1>👑 JPN Perlis - Admin CRUD Panel</h1>
+      </div>
+      <div>
+        <span id="adminName" style="margin-right: 15px; color: #1a5a4c; font-weight: 600;"></span>
+        <button id="logoutAdminBtn" class="logout-btn">🚪 Logout</button>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div>
+        <strong>📊 Total Rekod:</strong> <span id="totalRecords">0</span>
+        <span id="connectionStatus" class="status-badge status-connected" style="margin-left: 15px;">🟢 Connected</span>
+      </div>
+      <div>
+        <button id="exportExcelBtn" class="export-btn">📎 Export to Excel</button>
+        <button id="refreshDataBtn" class="refresh-btn">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div id="editFormContainer" class="edit-form">
+      <h3>✏️ Edit Rekod</h3>
+      <input type="hidden" id="editId">
+      <div>
+        <label>Nama:</label>
+        <select id="editName">
+          <option value="Rizal">Rizal</option><option value="Junizam">Junizam</option>
+          <option value="Shimi">Shimi</option><option value="Izzaidah">Izzaidah</option>
+          <option value="Umi">Umi</option>
+        </select>
+      </div>
+      <div>
+        <label>Sekolah:</label>
+        <select id="editSchool">
+          <option value="SMK Arau">SMK Arau</option><option value="SMK Derma">SMK Derma</option>
+          <option value="SMK Syed Saffi">SMK Syed Saffi</option><option value="SMK Tengku Budriah">SMK Tengku Budriah</option>
+          <option value="SMK Agama (P) Alawiyah">SMK Agama (P) Alawiyah</option><option value="SMK Kubang Gajah">SMK Kubang Gajah</option>
+          <option value="SMK Guar Nangka">SMK Guar Nangka</option><option value="SMK Beseri">SMK Beseri</option>
+          <option value="SMK Sanglang">SMK Sanglang</option><option value="SMK Chuping">SMK Chuping</option>
+        </select>
+      </div>
+      <div>
+        <label>Peratus Fizikal:</label>
+        <select id="editPercent">
+          <option value="0%">0%</option><option value="25%">25%</option>
+          <option value="45%">45%</option><option value="75%">75%</option>
+          <option value="100%">100%</option>
+        </select>
+      </div>
+      <div>
+        <label>Lokasi:</label>
+        <input type="text" id="editLocation" placeholder="Koordinat lokasi">
+      </div>
+      <div>
+        <label>Deskripsi:</label>
+        <textarea id="editDescription" rows="2"></textarea>
+      </div>
+      <div>
+        <label>Gambar Baru (optional):</label>
+        <input type="file" id="editImage" accept="image/*">
+        <img id="editImagePreview" class="image-preview" style="display:none; margin-top: 10px;">
+      </div>
+      <button id="saveEditBtn" class="save-edit-btn">💾 Simpan Perubahan</button>
+      <button id="cancelEditBtn" class="cancel-edit-btn">❌ Batal</button>
+    </div>
+
+    <div style="overflow-x: auto;">
+      <table id="recordsTable">
+        <thead>
+          <tr><th>ID</th><th>Tarikh & Masa</th><th>Nama</th><th>Sekolah</th>
+            <th>Peratus</th><th>Lokasi</th><th>Deskripsi</th><th>Gambar</th><th>Tindakan</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="9" style="text-align: center;">Loading data...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer>JPN Perlis Admin Panel | Full CRUD Operations | Images stored as Base64 in Firestore</footer>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getFirestore, collection, query, orderBy, onSnapshot, deleteDoc, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCVqzaVMRJ02EaP8YDwE7PHJpZLiojKW-o",
+    authDomain: "jpnperlis-13ec4.firebaseapp.com",
+    projectId: "jpnperlis-13ec4",
+    storageBucket: "jpnperlis-13ec4.firebasestorage.app",
+    messagingSenderId: "548785567016",
+    appId: "1:548785567016:web:61a781f93dbbe9ac3f0c1d"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const reportsCollection = collection(db, "laporan_progres");
+
+  let isLoggedIn = false;
+  let recordsArray = [];
+  let unsubscribeSnapshot = null;
+
+  function compressAndResizeImage(file, maxWidth = 600, quality = 0.6) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (e) => {
+        const img = new Image();
+        img.src = e.target.result;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          
+          if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+          }
+          
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          
+          const base64 = canvas.toDataURL('image/jpeg', quality);
+          resolve(base64);
+        };
+        img.onerror = reject;
+      };
+      reader.onerror = reject;
+    });
+  }
+
+  function setupRealtimeListener() {
+    if (unsubscribeSnapshot) unsubscribeSnapshot();
+    const q = query(reportsCollection, orderBy("timestamp", "desc"));
+    unsubscribeSnapshot = onSnapshot(q, 
+      (snapshot) => {
+        recordsArray = [];
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          recordsArray.push({
+            id: doc.id,
+            datetime: data.datetime || "-",
+            name: data.name || "-",
+            school: data.school || "-",
+            percent: data.percent || "-",
+            location: data.location || "-",
+            description: data.description || "-",
+            imageBase64: data.imageBase64 || null
+          });
+        });
+        renderTable();
+        document.getElementById("totalRecords").innerText = recordsArray.length;
+        document.getElementById("connectionStatus").innerHTML = "🟢 Connected";
+        document.getElementById("connectionStatus").className = "status-badge status-connected";
+      },
+      (error) => {
+        console.error("Firestore error:", error);
+        document.getElementById("connectionStatus").innerHTML = "⚠️ Error";
+        document.getElementById("connectionStatus").className = "status-badge status-error";
+      }
+    );
+  }
+
+  async function deleteRecord(recordId) {
+    if (!confirm("Padam rekod ini? Tindakan ini kekal!")) return;
+    try {
+      await deleteDoc(doc(db, "laporan_progres", recordId));
+      alert("✅ Rekod berjaya dipadam!");
+    } catch (error) {
+      alert("❌ Gagal padam: " + error.message);
+    }
+  }
+
+  function showEditForm(record) {
+    document.getElementById("editId").value = record.id;
+    document.getElementById("editName").value = record.name;
+    document.getElementById("editSchool").value = record.school;
+    document.getElementById("editPercent").value = record.percent;
+    document.getElementById("editLocation").value = record.location;
+    document.getElementById("editDescription").value = record.description || "";
+    document.getElementById("editImagePreview").style.display = "none";
+    document.getElementById("editImage").value = "";
+    document.getElementById("editFormContainer").style.display = "block";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function saveEdit() {
+    const editId = document.getElementById("editId").value;
+    if (!editId) return;
+    
+    const name = document.getElementById("editName").value;
+    const school = document.getElementById("editSchool").value;
+    const percent = document.getElementById("editPercent").value;
+    const location = document.getElementById("editLocation").value;
+    const description = document.getElementById("editDescription").value;
+    const imageFile = document.getElementById("editImage").files[0];
+    
+    const saveBtn = document.getElementById("saveEditBtn");
+    try {
+      saveBtn.disabled = true;
+      saveBtn.innerHTML = '<span class="loading-spinner"></span> Menyimpan...';
+      
+      let imageBase64 = null;
+      if (imageFile) {
+        imageBase64 = await compressAndResizeImage(imageFile, 600, 0.6);
+      }
+      
+      const updateData = { name, school, percent, location, description, updatedAt: new Date().toISOString() };
+      if (imageBase64) updateData.imageBase64 = imageBase64;
+      
+      await updateDoc(doc(db, "laporan_progres", editId), updateData);
+      alert("✅ Rekod berjaya dikemaskini!");
+      cancelEdit();
+    } catch (error) {
+      alert("❌ Gagal update: " + error.message);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = "💾 Simpan Perubahan";
+    }
+  }
+
+  function cancelEdit() {
+    document.getElementById("editFormContainer").style.display = "none";
+    document.getElementById("editId").value = "";
+    document.getElementById("editImage").value = "";
+    document.getElementById("editImagePreview").style.display = "none";
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById("tableBody");
+    if (recordsArray.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">Tiada rekod ditemui</td></tr>';
+      return;
+    }
+    tbody.innerHTML = "";
+    recordsArray.forEach(rec => {
+      const row = tbody.insertRow();
+      row.insertCell(0).innerText = rec.id.substring(0, 8) + "...";
+      row.insertCell(1).innerText = rec.datetime;
+      row.insertCell(2).innerText = rec.name;
+      row.insertCell(3).innerText = rec.school;
+      row.insertCell(4).innerText = rec.percent;
+      row.insertCell(5).innerText = rec.location;
+      row.insertCell(6).innerText = rec.description || "-";
+      const imgCell = row.insertCell(7);
+      if (rec.imageBase64) {
+        const img = document.createElement('img');
+        img.src = rec.imageBase64;
+        img.className = "image-preview";
+        img.style.cursor = "pointer";
+        img.onclick = () => window.open(rec.imageBase64, "_blank");
+        imgCell.appendChild(img);
+      } else {
+        imgCell.innerText = "Tiada";
+      }
+      const actionCell = row.insertCell(8);
+      const editBtn = document.createElement('button');
+      editBtn.innerText = "✏️ Edit";
+      editBtn.className = "edit-btn";
+      editBtn.onclick = () => showEditForm(rec);
+      const delBtn = document.createElement('button');
+      delBtn.innerText = "🗑️ Padam";
+      delBtn.className = "delete-btn";
+      delBtn.onclick = () => deleteRecord(rec.id);
+      actionCell.appendChild(editBtn);
+      actionCell.appendChild(delBtn);
+    });
+  }
+
+  function exportToExcel() {
+    if (recordsArray.length === 0) {
+      alert("Tiada data untuk dieksport");
+      return;
+    }
+    const sheetData = recordsArray.map(rec => ({
+      "ID": rec.id,
+      "Tarikh & Masa": rec.datetime,
+      "Nama Pegawai": rec.name,
+      "Sekolah": rec.school,
+      "Peratus Fizikal": rec.percent,
+      "Lokasi": rec.location,
+      "Deskripsi": rec.description || "-",
+      "Ada Gambar": rec.imageBase64 ? "Ya" : "Tiada"
+    }));
+    const ws = XLSX.utils.json_to_sheet(sheetData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Laporan_JPN_Perlis");
+    XLSX.writeFile(wb, `laporan_admin_${new Date().toISOString().slice(0,19)}.xlsx`);
+  }
+
+  function login() {
+    const username = document.getElementById("adminUsername").value;
+    const password = document.getElementById("adminPassword").value;
+    if (username === "admin" && password === "admin") {
+      isLoggedIn = true;
+      document.getElementById("loginSection").style.display = "none";
+      document.getElementById("adminContent").style.display = "block";
+      document.getElementById("adminName").innerHTML = `👋 Hello, ${username}`;
+      setupRealtimeListener();
+    } else {
+      document.getElementById("loginError").innerHTML = "❌ Username atau password salah!";
+    }
+  }
+
+  function logout() {
+    isLoggedIn = false;
+    if (unsubscribeSnapshot) unsubscribeSnapshot();
+    document.getElementById("loginSection").style.display = "block";
+    document.getElementById("adminContent").style.display = "none";
+    document.getElementById("adminUsername").value = "";
+    document.getElementById("adminPassword").value = "";
+    document.getElementById("loginError").innerHTML = "";
+  }
+
+  function setupImagePreview() {
+    document.getElementById("editImage").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          document.getElementById("editImagePreview").src = ev.target.result;
+          document.getElementById("editImagePreview").style.display = "block";
+          document.getElementById("editImagePreview").style.width = "100px";
+          document.getElementById("editImagePreview").style.height = "100px";
+          document.getElementById("editImagePreview").style.objectFit = "cover";
+          document.getElementById("editImagePreview").style.borderRadius = "12px";
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("loginBtn").onclick = login;
+    document.getElementById("logoutAdminBtn").onclick = logout;
+    document.getElementById("exportExcelBtn").onclick = exportToExcel;
+    document.getElementById("refreshDataBtn").onclick = () => setupRealtimeListener();
+    document.getElementById("saveEditBtn").onclick = saveEdit;
+    document.getElementById("cancelEditBtn").onclick = cancelEdit;
+    document.getElementById("adminPassword").addEventListener("keypress", e => {
+      if (e.key === "Enter") login();
+    });
+    setupImagePreview();
+  });
+</script>
+</body>
+</html>

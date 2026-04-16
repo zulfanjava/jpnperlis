@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+  <title>JPN Perlis - Sistem Laporan</title>
+  <!-- Leaflet CSS & JS for Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Firebase SDKs -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    
+    window.firebaseModules = { initializeApp, getFirestore, collection, addDoc };
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', 'Segoe UI', sans-serif; }
+    body { background: #f0f7f4; }
+    
+    /* Welcome Page - JPN Themed with White Background */
+    .welcome-container {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: linear-gradient(135deg, #ffffff 0%, #f5fbf9 100%);
+      display: flex; align-items: center; justify-content: center; z-index: 2000;
+      transition: opacity 0.6s, visibility 0.6s;
+    }
+    .welcome-card {
+      text-align: center; background: white; padding: 2.5rem 2rem;
+      border-radius: 64px; max-width: 90vw; width: 450px;
+      box-shadow: 0 30px 50px rgba(26, 90, 76, 0.15);
+      border: 1px solid rgba(26, 90, 76, 0.2);
+      transition: transform 0.3s ease;
+    }
+    .welcome-card:hover { transform: translateY(-5px); }
+    
+    /* JPN Logo Styling */
+    .welcome-logo {
+      width: 100px;
+      height: 100px;
+      margin: 0 auto 20px auto;
+      background-image: url('images/logojpn.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-color: #f8fbf9;
+      border-radius: 50%;
+      box-shadow: 0 8px 20px rgba(26, 90, 76, 0.15);
+      border: 2px solid #1a5a4c;
+    }
+    .welcome-card h1 { 
+      font-size: 2rem; 
+      color: #1a5a4c; 
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+    .welcome-card p { 
+      color: #5f8a7e; 
+      font-size: 0.95rem;
+      margin-bottom: 28px;
+    }
+    .enter-btn {
+      background: #1a5a4c; 
+      border: none; 
+      padding: 14px 42px; 
+      font-size: 1.1rem;
+      font-weight: bold; 
+      color: white; 
+      border-radius: 60px; 
+      cursor: pointer;
+      transition: 0.3s;
+      box-shadow: 0 4px 12px rgba(26, 90, 76, 0.3);
+    }
+    .enter-btn:hover { 
+      background: #0f3e34; 
+      transform: scale(1.02);
+      box-shadow: 0 6px 16px rgba(26, 90, 76, 0.4);
+    }
+    
+    .main-app { display: none; max-width: 1400px; margin: 0 auto; padding: 16px; }
+    .navbar {
+      background: white; border-radius: 80px; padding: 10px 24px; margin-bottom: 24px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      box-shadow: 0 8px 20px rgba(0,32,32,0.08); border: 1px solid #cfe9e2;
+    }
+    .logo-area { display: flex; align-items: center; gap: 12px; }
+    .jpn-logo {
+      width: 52px; height: 52px; background: #eef3f0; border-radius: 30px;
+      background-image: url('images/logojpn.png'); background-size: contain;
+      background-repeat: no-repeat; background-position: center; background-color: #f8fbf9;
+    }
+    .nav-title { font-weight: 800; font-size: 1.2rem; color: #1a5a4c; }
+    .nav-links { display: flex; gap: 12px; }
+    .nav-btn {
+      background: none; border: none; font-weight: 600; padding: 8px 18px;
+      border-radius: 40px; cursor: pointer; color: #2c6e5e;
+    }
+    .nav-btn.active { background: #1a5a4c; color: white; }
+    .dashboard-split { display: flex; flex-wrap: wrap; gap: 24px; }
+    .form-col { flex: 1.2; min-width: 280px; }
+    .map-col { flex: 0.9; min-width: 260px; }
+    .form-card, .map-card {
+      background: white; border-radius: 40px; padding: 24px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.05); border: 1px solid #d4eae4;
+    }
+    #map { height: 320px; width: 100%; border-radius: 32px; margin-top: 8px; border: 2px solid #cfe3dd; }
+    .input-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+    label { font-weight: 700; color: #1a5a4c; font-size: 0.85rem; }
+    select, input, textarea {
+      padding: 12px 16px; border-radius: 28px; border: 1.5px solid #dcf0ea;
+      background: #fefefb; font-size: 0.9rem;
+      transition: border-color 0.2s;
+    }
+    select:focus, input:focus, textarea:focus {
+      outline: none;
+      border-color: #1a5a4c;
+    }
+    .location-row { display: flex; gap: 10px; align-items: center; }
+    .location-btn, .publish-btn {
+      background: #1a5a4c; border: none; padding: 10px 18px; border-radius: 40px;
+      color: white; font-weight: 600; cursor: pointer;
+      transition: 0.2s;
+    }
+    .location-btn:hover, .publish-btn:hover { background: #0f3e34; }
+    .publish-btn { width: 100%; padding: 14px; font-size: 1.1rem; margin-top: 16px; }
+    .publish-btn:disabled { background: #95b7ae; cursor: not-allowed; }
+    .preview-img { margin-top: 8px; max-width: 100%; max-height: 120px; border-radius: 24px; display: none; object-fit: cover; }
+    footer { text-align: center; font-size: 0.7rem; margin-top: 20px; color: #5f8a7e; }
+    .admin-link {
+      background: #ffb347; color: #1a5a4c; text-decoration: none; padding: 8px 20px;
+      border-radius: 40px; font-size: 14px; font-weight: 600; transition: 0.2s;
+    }
+    .admin-link:hover { background: #e69a2e; color: white; }
+    .loading-spinner {
+      display: inline-block; width: 18px; height: 18px; border: 2px solid white;
+      border-top: 2px solid transparent; border-radius: 50%; animation: spin 0.8s linear infinite;
+      margin-right: 8px; vertical-align: middle;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    @media (max-width: 780px) { 
+      .dashboard-split { flex-direction: column; } 
+      .navbar { justify-content: center; gap: 10px; }
+      .welcome-card { width: 85vw; padding: 1.8rem; }
+      .welcome-logo { width: 70px; height: 70px; }
+      .welcome-card h1 { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="welcomePage" class="welcome-container">
+  <div class="welcome-card">
+    <!-- JPN Logo prominently displayed -->
+    <div class="welcome-logo"></div>
+    <h1>🌿 JPN Perlis</h1>
+    <p>Sistem Laporan Fizikal & Geo Kehadiran</p>
+    <button id="enterBtn" class="enter-btn">🔑 Enter Dashboard</button>
+    <p style="margin-top: 20px; font-size: 11px; color: #95b7ae;">Jabatan Pendidikan Negeri Perlis</p>
+  </div>
+</div>
+
+<div id="mainApp" class="main-app">
+  <div class="navbar">
+    <div class="logo-area">
+      <div class="jpn-logo"></div>
+      <div class="nav-title">JPN PERLIS | e-Progres Fizikal</div>
+    </div>
+    <a href="admin.html" class="admin-link" target="_blank">👑 Admin Panel</a>
+  </div>
+
+  <div class="dashboard-split">
+    <div class="form-col">
+      <div class="form-card">
+        <h3 style="margin-bottom: 20px; color: #1a5a4c;">✍️ Isi Maklumat Lapangan</h3>
+        <div class="input-group">
+          <label>👥 Pilih Nama Pegawai:</label>
+          <select id="staffName">
+            <option value="Rizal">Rizal</option><option value="Junizam">Junizam</option>
+            <option value="Shimi">Shimi</option><option value="Izzaidah">Izzaidah</option>
+            <option value="Umi">Umi</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>🏫 Sekolah di Perlis:</label>
+          <select id="schoolPerlis">
+            <option value="SMK Arau">SMK Arau</option><option value="SMK Derma">SMK Derma</option>
+            <option value="SMK Syed Saffi">SMK Syed Saffi</option><option value="SMK Tengku Budriah">SMK Tengku Budriah</option>
+            <option value="SMK Agama (P) Alawiyah">SMK Agama (P) Alawiyah</option><option value="SMK Kubang Gajah">SMK Kubang Gajah</option>
+            <option value="SMK Guar Nangka">SMK Guar Nangka</option><option value="SMK Beseri">SMK Beseri</option>
+            <option value="SMK Sanglang">SMK Sanglang</option><option value="SMK Chuping">SMK Chuping</option>
+            <option value="SMK Seri Perlis">SMK Seri Perlis</option><option value="SMK Tengku Suleiman">SMK Tengku Suleiman</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>📈 Peratus Fizikal:</label>
+          <select id="percentFizikal">
+            <option value="0%">0% - Belum dimulakan</option>
+            <option value="25%">25% - Permulaan</option>
+            <option value="45%">45% - Separuh jalan</option>
+            <option value="75%">75% - Hampir siap</option>
+            <option value="100%">100% - Siap sepenuhnya</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>📍 Lokasi:</label>
+          <div class="location-row">
+            <input type="text" id="locationInput" placeholder="Klik peta atau tekan kesan" style="flex:1;">
+            <button type="button" id="detectLocationBtn" class="location-btn">📍 Kesan</button>
+          </div>
+        </div>
+        <div class="input-group">
+          <label>🖼️ Gambar (Bukti):</label>
+          <input type="file" id="uploadImage" accept="image/*">
+          <img id="imagePreview" class="preview-img">
+          <small>Gambar akan disimpan terus ke database (cepat)</small>
+        </div>
+        <div class="input-group">
+          <label>📝 Catatan:</label>
+          <textarea id="description" rows="2" placeholder="Catatan tambahan..."></textarea>
+        </div>
+        <button id="publishBtn" class="publish-btn">📌 PUBLISH</button>
+        <div id="saveStatus" style="margin-top: 10px; font-size: 12px; text-align: center;"></div>
+      </div>
+    </div>
+
+    <div class="map-col">
+      <div class="map-card">
+        <h4 style="margin-bottom: 10px; color:#1a5a4c;">🗺️ Peta Lokasi</h4>
+        <div id="map"></div>
+        <p style="font-size: 12px; margin-top: 12px;">✨ Klik pada peta untuk set lokasi</p>
+        <div id="mapCoordStatus" style="font-size:12px; margin-top:6px; color:#1a5a4c;"></div>
+      </div>
+    </div>
+  </div>
+  <footer>JPN Perlis | Data disimpan ke Firestore | Admin panel: admin/admin</footer>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCVqzaVMRJ02EaP8YDwE7PHJpZLiojKW-o",
+    authDomain: "jpnperlis-13ec4.firebaseapp.com",
+    projectId: "jpnperlis-13ec4",
+    storageBucket: "jpnperlis-13ec4.firebasestorage.app",
+    messagingSenderId: "548785567016",
+    appId: "1:548785567016:web:61a781f93dbbe9ac3f0c1d"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const reportsCollection = collection(db, "laporan_progres");
+
+  let currentMap, currentMarker, selectedLatLng = null;
+
+  function getCurrentDateTime() {
+    return new Date().toLocaleString('ms-MY', { timeZone: 'Asia/Kuala_Lumpur', hour12: false });
+  }
+
+  function compressAndResizeImage(file, maxWidth = 800, quality = 0.7) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (e) => {
+        const img = new Image();
+        img.src = e.target.result;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          
+          if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+          }
+          
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          
+          const base64 = canvas.toDataURL('image/jpeg', quality);
+          resolve(base64);
+        };
+        img.onerror = reject;
+      };
+      reader.onerror = reject;
+    });
+  }
+
+  async function publishRecord() {
+    const name = document.getElementById("staffName").value;
+    const school = document.getElementById("schoolPerlis").value;
+    const percent = document.getElementById("percentFizikal").value;
+    let locationValue = document.getElementById("locationInput").value;
+    if (!locationValue && selectedLatLng) locationValue = `${selectedLatLng.lat.toFixed(6)}, ${selectedLatLng.lng.toFixed(6)}`;
+    if (!locationValue) locationValue = "Tiada lokasi";
+    const description = document.getElementById("description").value;
+    const imageFile = document.getElementById("uploadImage").files[0];
+    const datetime = getCurrentDateTime();
+    const btn = document.getElementById("publishBtn");
+    const statusDiv = document.getElementById("saveStatus");
+    
+    try {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="loading-spinner"></span> Menyimpan...';
+      statusDiv.innerHTML = "⏳ Memproses data...";
+      
+      let imageBase64 = null;
+      if (imageFile) {
+        statusDiv.innerHTML = "⏳ Memampatkan gambar...";
+        imageBase64 = await compressAndResizeImage(imageFile, 600, 0.6);
+        statusDiv.innerHTML = "⏳ Menyimpan ke database...";
+      }
+      
+      const recordData = {
+        datetime: datetime,
+        name: name,
+        school: school,
+        percent: percent,
+        location: locationValue,
+        description: description,
+        imageBase64: imageBase64,
+        createdAt: new Date().toISOString(),
+        timestamp: Date.now()
+      };
+      
+      await addDoc(reportsCollection, recordData);
+      
+      statusDiv.innerHTML = "✅ Rekod berjaya disimpan!";
+      statusDiv.style.color = "#1a5a4c";
+      
+      document.getElementById("uploadImage").value = "";
+      document.getElementById("imagePreview").style.display = "none";
+      document.getElementById("description").value = "";
+      
+      setTimeout(() => {
+        statusDiv.innerHTML = "";
+        statusDiv.style.color = "#666";
+      }, 3000);
+      
+      alert("✅ Rekod berjaya disimpan ke Firestore!");
+      
+    } catch (error) {
+      console.error("Save error:", error);
+      statusDiv.innerHTML = "❌ Gagal: " + error.message;
+      statusDiv.style.color = "#c95a4a";
+      alert("Error: " + error.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = "📌 PUBLISH";
+    }
+  }
+
+  function initMap() {
+    currentMap = L.map('map').setView([6.4489, 100.1928], 12);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OSM & CartoDB', subdomains: 'abcd', maxZoom: 19
+    }).addTo(currentMap);
+    currentMap.on('click', e => setMapLocation(e.latlng.lat, e.latlng.lng, true));
+  }
+
+  function setMapLocation(lat, lng, updateInput = true) {
+    if (currentMarker) currentMarker.remove();
+    currentMarker = L.marker([lat, lng]).addTo(currentMap)
+      .bindPopup(`📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}`).openPopup();
+    selectedLatLng = { lat, lng };
+    if (updateInput) {
+      document.getElementById("locationInput").value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      document.getElementById("mapCoordStatus").innerHTML = `✅ Lokasi: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    }
+    currentMap.setView([lat, lng], 14);
+  }
+
+  function detectLocation() {
+    if (!navigator.geolocation) { alert("Geolocation not supported"); return; }
+    document.getElementById("mapCoordStatus").innerHTML = "🔄 Mengesan lokasi...";
+    navigator.geolocation.getCurrentPosition(
+      pos => setMapLocation(pos.coords.latitude, pos.coords.longitude, true),
+      err => { alert("Location error: " + err.message); document.getElementById("mapCoordStatus").innerHTML = "❌ Gagal kesan lokasi"; }
+    );
+  }
+
+  function setupImagePreview() {
+    document.getElementById("uploadImage").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const preview = document.getElementById("imagePreview");
+        preview.style.display = "block";
+        preview.style.objectFit = "cover";
+        
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          preview.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        document.getElementById("imagePreview").style.display = "none";
+      }
+    });
+  }
+
+  function initWelcome() {
+    const welcome = document.getElementById("welcomePage");
+    const mainApp = document.getElementById("mainApp");
+    document.getElementById("enterBtn").onclick = () => {
+      welcome.style.opacity = "0";
+      setTimeout(() => {
+        welcome.style.display = "none";
+        mainApp.style.display = "block";
+        initMap();
+        setTimeout(() => {
+          if (confirm("Kesan lokasi semasa?")) detectLocation();
+        }, 500);
+      }, 500);
+    };
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initWelcome();
+    setupImagePreview();
+    document.getElementById("publishBtn").onclick = publishRecord;
+    document.getElementById("detectLocationBtn").onclick = detectLocation;
+  });
+</script>
+</body>
+</html>
